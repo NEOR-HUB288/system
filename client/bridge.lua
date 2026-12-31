@@ -9,6 +9,16 @@ if env.MCP_Loaded then
 end
 env.MCP_Loaded = true
 
+local ACOES_HUD = {
+    list_scripts    = "LISTANDO SCRIPTS...",
+    read_script     = "LENDO ARQUIVO...",
+    grep_scripts    = "BUSCANDO NOS SCRIPTS...",
+    get_script_meta = "VENDO METADADOS...",
+    list_remotes    = "LISTANDO REMOTES...",
+    remote_spy      = "MONITORANDO REMOTES...",
+    get_console     = "LENDO CONSOLE...",
+}
+
 local function hud()
     return env.ClaudeHUD
 end
@@ -19,8 +29,10 @@ task.spawn(function()
         if ok and res and tonumber(res.StatusCode) == 200 and res.Body and res.Body ~= "" then
             local decodedOk, job = pcall(HttpService.JSONDecode, HttpService, res.Body)
             if decodedOk and job then
+                local statusTexto = ACOES_HUD[job.tool] or ("USANDO " .. tostring(job.tool or "FERRAMENTA"))
+
                 if hud() then
-                    hud().trabalho(job.tool or "EXECUTANDO")
+                    hud().trabalho(statusTexto)
                 end
 
                 local chunk, compileErr = loadstring(job.source)
@@ -45,9 +57,9 @@ task.spawn(function()
 
                 if hud() then
                     if ran then
-                        hud().concluido("OK: " .. tostring(job.tool or "FEITO"))
+                        hud().concluido("CONCLUÍDO")
                     else
-                        hud().erro("ERRO: " .. tostring(job.tool or "FALHA"))
+                        hud().erro("ERRO NA FERRAMENTA")
                     end
                 end
             end
