@@ -1,7 +1,16 @@
 const SHARED_HELPERS = `
 local function resolvePath(path)
     if type(path) ~= "string" or path == "" then return nil end
-    local clean = string.gsub(path, '^game[:%.]GetService%((["\'])([^"\']+)%1%)', '%2')
+    local clean = path
+    if string.sub(clean, 1, 16) == "game:GetService(" or string.sub(clean, 1, 16) == "game.GetService(" then
+        local closeIdx = string.find(clean, ")", 17, true)
+        if closeIdx then
+            local svcName = string.sub(clean, 18, closeIdx - 2)
+            local rest = string.sub(clean, closeIdx + 1)
+            clean = svcName .. rest
+        end
+    end
+
     local current = game
     for part in string.gmatch(clean, "[^%.]+") do
         if part ~= "game" then
