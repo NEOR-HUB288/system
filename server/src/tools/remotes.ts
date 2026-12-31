@@ -21,10 +21,13 @@ export function registerRemoteTools(server: McpServer) {
   server.registerTool(
     "list_remotes",
     {
-      description: "Lista RemoteEvent, RemoteFunction e UnreliableRemoteEvent acessíveis ao cliente.",
+      description: "Lista RemoteEvent, RemoteFunction e UnreliableRemoteEvent únicos acessíveis ao cliente.",
+      inputSchema: z.object({
+        incluirInternos: z.boolean().default(false).describe("Incluir remotes padrão do chat do Roblox"),
+      }),
       annotations: READ_ONLY,
     },
-    async () => runTool("list_remotes", luau.listRemotes())
+    async ({ incluirInternos }) => runTool("list_remotes", luau.listRemotes(incluirInternos))
   );
 
   server.registerTool(
