@@ -1,4 +1,4 @@
-local REPO_RAW = "https://github.com/NEOR-HUB288/system"
+local REPO_RAW = "https://raw.https://githubusercontent.com/NEOR-HUB288/system/main"
 
 local function carregar(arquivo)
     local src = game:HttpGet(REPO_RAW .. "/" .. arquivo)
