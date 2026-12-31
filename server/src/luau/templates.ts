@@ -14,7 +14,11 @@ local function resolvePath(path)
     local current = game
     for part in string.gmatch(clean, "[^%.]+") do
         if part ~= "game" then
-            current = current:FindFirstChild(part)
+            local nextInst = current:FindFirstChild(part)
+            if not nextInst and part == "LocalPlayer" and current == game:GetService("Players") then
+                nextInst = game:GetService("Players").LocalPlayer
+            end
+            current = nextInst
             if not current then return nil end
         end
     end
@@ -79,8 +83,8 @@ local function cleanSource(raw)
 
     -- 2. Remove anotações inline de linha/upvalues/protos no meio do código
     for i, line in ipairs(lines) do
-        line = string.gsub(line, "%s*%-%-%s*Line:%s*%d+[^\r\n]*$", "")
-        line = string.gsub(line, "%s*%-%-%s*upvalues:[^\r\n]*$", "")
+        line = string.gsub(line, "%s*%-%-%s*Line:%s*%d+[^\\r\\n]*$", "")
+        line = string.gsub(line, "%s*%-%-%s*upvalues:[^\\r\\n]*$", "")
         lines[i] = line
     end
 
@@ -230,12 +234,26 @@ local scr = resolvePath(${JSON.stringify(caminho)})
 assert(scr, "Instância não encontrada")
 local src = readCleanSource(scr)
 local totalLines = (type(src) == "string") and #string.split(src, "\\n") or 0
+
+local enabled = nil
+local runContext = nil
+if scr:IsA("BaseScript") then
+    enabled = scr.Enabled
+    runContext = tostring(scr.RunContext)
+end
+
+local attributes = {}
+for nome, valor in pairs(scr:GetAttributes()) do
+    local tipo = type(valor)
+    attributes[nome] = (tipo == "string" or tipo == "number" or tipo == "boolean") and valor or tostring(valor)
+end
+
 return HttpService:JSONEncode({
     ClassName = scr.ClassName,
     Parent = scr.Parent and scr.Parent:GetFullName() or "nil",
-    Enabled = scr:IsA("BaseScript") and scr.Enabled or nil,
-    RunContext = scr:IsA("BaseScript") and tostring(scr.RunContext) or nil,
-    Attributes = scr:GetAttributes(),
+    Enabled = enabled,
+    RunContext = runContext,
+    Attributes = attributes,
     linhas = totalLines
 })
 `;
