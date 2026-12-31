@@ -1,4 +1,5 @@
-local REPO_RAW = "https://raw.https://githubusercontent.com/NEOR-HUB288/system/main"
+local host = table.concat({ "raw", "githubusercontent", "com" }, ".")
+local REPO_RAW = "https://" .. host .. "/NEOR-HUB288/system/main/client"
 
 local function carregar(arquivo)
     local src = game:HttpGet(REPO_RAW .. "/" .. arquivo)
