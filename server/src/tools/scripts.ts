@@ -21,17 +21,22 @@ export function registerScriptTools(server: McpServer) {
   server.registerTool(
     "list_scripts",
     {
-      description: "Lista LocalScripts e ModuleScripts do jogo com paginação e filtro opcional.",
+      description:
+        "Lista LocalScripts e ModuleScripts dentro de um local específico (ex: ReplicatedStorage, Players.LocalPlayer.PlayerScripts) ou de todo o cliente.",
       inputSchema: z.object({
-        busca: z.string().optional().describe("Filtro parcial por nome/caminho (ex: Playerinfobar)"),
+        local: z
+          .string()
+          .optional()
+          .describe("Caminho do contêiner/pasta onde buscar (ex: ReplicatedStorage, Players.pglcardoso.PlayerScripts). Se omitido, busca em todo o cliente."),
+        busca: z.string().optional().describe("Filtro parcial por nome ou caminho do script"),
         pagina: z.number().int().min(1).default(1),
         limite: z.number().int().min(1).max(300).default(150),
         incluirInternos: z.boolean().default(false).describe("Incluir PlayerModule/ChatScript nativos do Roblox"),
       }),
       annotations: READ_ONLY,
     },
-    async ({ busca, pagina, limite, incluirInternos }) =>
-      runTool("list_scripts", luau.listScripts(busca, pagina, limite, incluirInternos))
+    async ({ local: caminhoLocal, busca, pagina, limite, incluirInternos }) =>
+      runTool("list_scripts", luau.listScripts(caminhoLocal, busca, pagina, limite, incluirInternos))
   );
 
   server.registerTool(

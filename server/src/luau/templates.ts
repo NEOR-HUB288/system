@@ -1,7 +1,9 @@
 const SHARED_HELPERS = `
 local function resolvePath(path)
+    if type(path) ~= "string" or path == "" then return nil end
+    local clean = string.gsub(path, "^game[:%.]GetService%([\"']([^\"']+)[\"']%)", "%1")
     local current = game
-    for part in string.gmatch(path, "[^%.]+") do
+    for part in string.gmatch(clean, "[^%.]+") do
         if part ~= "game" then
             current = current:FindFirstChild(part)
             if not current then return nil end
@@ -23,7 +25,13 @@ local function isInternalPath(fullName)
     return false
 end
 
-local function getClientRoots()
+local function getClientRoots(customRootPath)
+    if type(customRootPath) == "string" and customRootPath ~= "" then
+        local target = resolvePath(customRootPath)
+        assert(target, "Local não encontrado: " .. customRootPath)
+        return { target }
+    end
+
     local Players = game:GetService("Players")
     local roots = {
         Players.LocalPlayer,
@@ -44,17 +52,29 @@ end
 local function cleanSource(raw)
     if type(raw) ~= "string" then return nil end
     local lines = string.split(raw, "\\n")
+
+    -- 1. Remove linhas de cabeçalho do decompilador e linhas vazias iniciais
     while #lines > 0 do
         local first = lines[1]
-        if string.match(first, "^%-%-%s*Script path:")
-            or string.match(first, "^%-%-%s*Decompile time:")
-            or string.match(first, "^%-%-%s*Decompiled with")
+        if string.match(first, "^%s*%-%-%s*Script path:")
+            or string.match(first, "^%s*%-%-%s*Decompile time:")
+            or string.match(first, "^%s*%-%-%s*Decompiled")
+            or string.match(first, "^%s*%-%-%s*Konstant")
+            or string.match(first, "^%s*%-%-%s*Medal")
             or string.match(first, "^%s*$") then
             table.remove(lines, 1)
         else
             break
         end
     end
+
+    -- 2. Remove anotações inline de linha/upvalues/protos no meio do código
+    for i, line in ipairs(lines) do
+        line = string.gsub(line, "%s*%-%-%s*Line:%s*%d+[^\r\n]*$", "")
+        line = string.gsub(line, "%s*%-%-%s*upvalues:[^\r\n]*$", "")
+        lines[i] = line
+    end
+
     return table.concat(lines, "\\n")
 end
 
@@ -73,10 +93,17 @@ local function readCleanSource(scr)
 end
 `;
 
-export function listScripts(busca?: string, pagina = 1, limite = 150, incluirInternos = false): string {
+export function listScripts(
+  caminhoLocal?: string,
+  busca?: string,
+  pagina = 1,
+  limite = 150,
+  incluirInternos = false
+): string {
   return `
 local HttpService = game:GetService("HttpService")
 ${SHARED_HELPERS}
+local customPath = ${JSON.stringify(caminhoLocal ?? "")}
 local query = ${JSON.stringify(busca ?? "")}
 local incluirInternos = ${incluirInternos ? "true" : "false"}
 local page = math.max(1, ${pagina})
@@ -85,13 +112,16 @@ local pageSize = math.clamp(${limite}, 1, 300)
 local seen = {}
 local filtered = {}
 
-for _, root in ipairs(getClientRoots()) do
-    for _, inst in ipairs(root:GetDescendants()) do
+for _, root in ipairs(getClientRoots(customPath)) do
+    local candidates = root:GetDescendants()
+    table.insert(candidates, 1, root)
+
+    for _, inst in ipairs(candidates) do
         if inst:IsA("LocalScript") or inst:IsA("ModuleScript") then
             local fullName = inst:GetFullName()
             if not seen[fullName] then
                 seen[fullName] = true
-                local skip = (not incluirInternos) and isInternalPath(fullName)
+                local skip = (not incluirInternos) and customPath == "" and isInternalPath(fullName)
                 if not skip then
                     if query == "" or string.find(string.lower(fullName), string.lower(query), 1, true) then
                         table.insert(filtered, { caminho = fullName, classe = inst.ClassName })
@@ -115,6 +145,7 @@ for i = startIdx, endIdx do
 end
 
 return HttpService:JSONEncode({
+    localBuscado = customPath ~= "" and customPath or "Todos os locais do cliente",
     total = total,
     pagina = page,
     totalPaginas = totalPaginas,
@@ -152,7 +183,7 @@ local incluirInternos = ${incluirInternos ? "true" : "false"}
 local seen = {}
 local results = {}
 
-for _, root in ipairs(getClientRoots()) do
+for _, root in ipairs(getClientRoots("")) do
     if #results >= 40 then break end
     for _, inst in ipairs(root:GetDescendants()) do
         if #results >= 40 then break end
@@ -210,7 +241,7 @@ local seenInstances = {}
 local seenPaths = {}
 local remotes = {}
 
-for _, root in ipairs(getClientRoots()) do
+for _, root in ipairs(getClientRoots("")) do
     for _, inst in ipairs(root:GetDescendants()) do
         if not seenInstances[inst] then
             seenInstances[inst] = true
